@@ -1,0 +1,23 @@
+# Описание развёртывания на Render (New -> Blueprint)
+databases:
+  - name: shinomontazh-db
+    databaseName: shinomontazh
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: shinomontazh-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python db/init_db.py --if-empty && uvicorn TRPOserver:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shinomontazh-db
+          property: connectionString
+      - key: TRUST_PROXY
+        value: "1"

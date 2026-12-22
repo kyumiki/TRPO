@@ -26,9 +26,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def client_ip(request) -> str:
-        forwarded = request.headers.get("x-forwarded-for")
-        if config.TRUST_PROXY and forwarded:
-            return forwarded.split(",")[-1].strip()
+        if config.TRUST_PROXY:
+            # За прокси хостинга: сначала заголовок Cloudflare, затем первый адрес цепочки.
+            forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
     async def dispatch(self, request, call_next):

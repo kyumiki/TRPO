@@ -10,7 +10,7 @@ import yaml
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -177,5 +177,7 @@ class StaticMount(Mount):
 
 
 STATIC_DIR = os.path.join(BASE_DIR, "static")
-if os.path.isdir(STATIC_DIR):
+if not os.path.isdir(STATIC_DIR):
+    app.add_api_route("/", lambda: RedirectResponse("/docs"), include_in_schema=False)
+else:
     app.router.routes.append(StaticMount("/", app=StaticFiles(directory=STATIC_DIR, html=True), name="static"))

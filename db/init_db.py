@@ -2,6 +2,7 @@
 
 Подключение берётся из переменной окружения DATABASE_URL.
 Схема shinomontazh удаляется и создаётся заново вместе с тестовыми данными.
+С ключом --if-empty (используется на хостинге) существующая схема не изменяется.
 """
 import sys
 from pathlib import Path
@@ -31,8 +32,16 @@ def create_database_if_missing() -> None:
         print(f"Создана база данных {name}")
 
 
-def main() -> None:
+def schema_exists() -> bool:
+    with psycopg.connect(DATABASE_URL) as conn:
+        return conn.execute("SELECT to_regclass('shinomontazh.accounts')").fetchone()[0] is not None
+
+
+def main(if_empty: bool = False) -> None:
     create_database_if_missing()
+    if if_empty and schema_exists():
+        print("Схема уже есть, данные не изменяются")
+        return
     with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
         for script in ("01_schema.sql", "02_data.sql"):
             conn.execute((DB_DIR / script).read_text(encoding="utf-8"))
@@ -40,4 +49,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(if_empty="--if-empty" in sys.argv)

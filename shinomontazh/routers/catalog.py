@@ -3,7 +3,7 @@ from typing import Optional, Union
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Security
-from psycopg.errors import RestrictViolation, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, RestrictViolation, UniqueViolation
 
 from .. import schemas as s
 from ..db import connection
@@ -114,7 +114,7 @@ def delete_service(service_id: UUID, _: dict = Depends(current_account)):
     try:
         with connection() as conn:
             row = conn.execute("DELETE FROM services WHERE id = %s RETURNING id", (service_id,)).fetchone()
-    except RestrictViolation:
+    except (ForeignKeyViolation, RestrictViolation):  # код зависит от версии PostgreSQL
       raise ApiError("SERVICE_IN_USE")
     if not row:
         raise ApiError("NOT_FOUND", "Услуга не найдена")
