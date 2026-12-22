@@ -3,6 +3,7 @@
 Порядок выполнения: сначала RateLimitMiddleware, затем AccessMiddleware
 (как на диаграмме последовательности №2 в ТЗ).
 """
+import os
 import math
 import re
 import time
@@ -28,7 +29,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     def client_ip(request) -> str:
         if config.TRUST_PROXY:
             # За прокси хостинга: сначала заголовок Cloudflare, затем первый адрес цепочки.
-            forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for")
+            # На Vercel заголовок Cloudflare может подделать сам клиент, поэтому он не читается.
+            cloudflare = None if os.getenv("VERCEL") else request.headers.get("cf-connecting-ip")
+            forwarded = cloudflare or request.headers.get("x-forwarded-for")
             if forwarded:
                 return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
