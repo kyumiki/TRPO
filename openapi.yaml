@@ -1,0 +1,4275 @@
+openapi: 3.1.0
+info:
+  title: Шиномонтаж API
+  description: 'Серверное ПО для записи клиентов и учёта заказ-нарядов.
+
+
+    Успешный ответ: `{"data": ...}`, ошибка: `{"error": {"code", "message", "details"}}`.
+
+
+    Защищённые методы требуют заголовок `X-User-Id` (значение `data.id` из ответа
+    входа).
+
+
+    Ограничение частоты: по умолчанию 100 запросов за 60 секунд с одного IP.'
+  version: 1.0.0
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Авторизация
+      summary: 1. Авторизация
+      description: '**Доступ:** Гость. **Заголовки:** `Content-Type: application/json`.
+
+
+        Проверяет email и пароль, включает флаг входа. Полученный `data.id` передаётся
+        в заголовке `X-User-Id`.'
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_LoginOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+        '401':
+          description: INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_CREDENTIALS:
+                  summary: Неверный email или пароль
+                  value:
+                    error:
+                      code: INVALID_CREDENTIALS
+                      message: Неверный email или пароль
+        '403':
+          description: ALREADY_AUTHENTICATED, EMAIL_NOT_CONFIRMED, ACCOUNT_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ALREADY_AUTHENTICATED:
+                  summary: Вход уже выполнен
+                  value:
+                    error:
+                      code: ALREADY_AUTHENTICATED
+                      message: Вход уже выполнен
+                EMAIL_NOT_CONFIRMED:
+                  summary: Email не подтверждён
+                  value:
+                    error:
+                      code: EMAIL_NOT_CONFIRMED
+                      message: Email не подтверждён
+                ACCOUNT_BLOCKED:
+                  summary: Учётная запись заблокирована
+                  value:
+                    error:
+                      code: ACCOUNT_BLOCKED
+                      message: Учётная запись заблокирована
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Авторизация
+      summary: 2. Регистрация
+      description: '**Доступ:** Гость. **Заголовки:** `Content-Type: application/json`.
+
+
+        Создаёт учётную запись с ролью USER. До подтверждения email войти нельзя.'
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_RegisterOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+        '403':
+          description: ALREADY_AUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ALREADY_AUTHENTICATED:
+                  summary: Вход уже выполнен
+                  value:
+                    error:
+                      code: ALREADY_AUTHENTICATED
+                      message: Вход уже выполнен
+        '409':
+          description: EMAIL_ALREADY_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                EMAIL_ALREADY_EXISTS:
+                  summary: Email уже зарегистрирован
+                  value:
+                    error:
+                      code: EMAIL_ALREADY_EXISTS
+                      message: Email уже зарегистрирован
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/auth/confirm-email:
+    post:
+      tags:
+      - Авторизация
+      summary: 3. Подтверждение email
+      description: '**Доступ:** Гость. **Заголовки:** `Content-Type: application/json`.
+
+
+        Учебное подтверждение: повторно присылается email, письма и кода нет.'
+      operationId: confirm_email_api_v1_auth_confirm_email_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEmailIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_EmailConfirmedOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+        '403':
+          description: ALREADY_AUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ALREADY_AUTHENTICATED:
+                  summary: Вход уже выполнен
+                  value:
+                    error:
+                      code: ALREADY_AUTHENTICATED
+                      message: Вход уже выполнен
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ACCOUNT_NOT_FOUND:
+                  summary: Учётная запись не найдена
+                  value:
+                    error:
+                      code: ACCOUNT_NOT_FOUND
+                      message: Учётная запись не найдена
+        '409':
+          description: EMAIL_ALREADY_CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                EMAIL_ALREADY_CONFIRMED:
+                  summary: Email уже подтверждён
+                  value:
+                    error:
+                      code: EMAIL_ALREADY_CONFIRMED
+                      message: Email уже подтверждён
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/auth/password-reset:
+    post:
+      tags:
+      - Авторизация
+      summary: 4. Восстановление пароля
+      description: '**Доступ:** Гость. **Заголовки:** `Content-Type: application/json`.
+
+
+        Меняет пароль учётной записи с подтверждённым email и снимает флаг входа.'
+      operationId: password_reset_api_v1_auth_password_reset_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_PasswordChangedOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+        '403':
+          description: ALREADY_AUTHENTICATED, EMAIL_NOT_CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ALREADY_AUTHENTICATED:
+                  summary: Вход уже выполнен
+                  value:
+                    error:
+                      code: ALREADY_AUTHENTICATED
+                      message: Вход уже выполнен
+                EMAIL_NOT_CONFIRMED:
+                  summary: Email не подтверждён
+                  value:
+                    error:
+                      code: EMAIL_NOT_CONFIRMED
+                      message: Email не подтверждён
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ACCOUNT_NOT_FOUND:
+                  summary: Учётная запись не найдена
+                  value:
+                    error:
+                      code: ACCOUNT_NOT_FOUND
+                      message: Учётная запись не найдена
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/account:
+    get:
+      tags:
+      - Авторизация
+      summary: 5. Своя учётная запись
+      description: '**Доступ:** Пользователь, Оператор, Администратор. **Заголовки:**
+        `X-User-Id`.'
+      operationId: get_account_api_v1_account_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_AccountOut_'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+      security:
+      - XUserId: []
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Авторизация
+      summary: 6. Выход
+      description: '**Доступ:** Пользователь, Оператор, Администратор. **Заголовки:**
+        `X-User-Id`. Тело пустое.'
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_LoggedOutOut_'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+      security:
+      - XUserId: []
+  /api/v1/order-statuses:
+    get:
+      tags:
+      - Справочник и услуги
+      summary: 7. Статусы заказа
+      description: '**Доступ:** все. Статусы в порядке следования; если их нет — пустой
+        массив.'
+      operationId: order_statuses_api_v1_order_statuses_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_list_StatusOut__'
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/services:
+    get:
+      tags:
+      - Справочник и услуги
+      summary: 8. Прайс-лист
+      description: '**Доступ:** все. **Заголовки:** `X-User-Id` необязателен.'
+      operationId: list_services_api_v1_services_get
+      security:
+      - XUserId: []
+      - {}
+      - XUserId: []
+      parameters:
+      - name: includeInactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Показать и снятые с продажи (только Администратор)
+          default: false
+          title: Includeinactive
+        description: Показать и снятые с продажи (только Администратор)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_list_ServiceOut__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Справочник и услуги
+      summary: 10. Создание услуги
+      description: '**Доступ:** Администратор. **Заголовки:** `Content-Type: application/json`,
+        `X-User-Id`.'
+      operationId: create_service_api_v1_services_post
+      security:
+      - XUserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_ServiceOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SERVICE_ALREADY_EXISTS
+          content:
+            application/json:
+              examples:
+                SERVICE_ALREADY_EXISTS:
+                  summary: Услуга с таким названием уже есть
+                  value:
+                    error:
+                      code: SERVICE_ALREADY_EXISTS
+                      message: Услуга с таким названием уже есть
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/services/{service_id}:
+    get:
+      tags:
+      - Справочник и услуги
+      summary: 9. Одна услуга
+      description: '**Доступ:** все. Нет услуги (или она снята, а запрос не от Администратора)
+        — `{"data": {}}`.'
+      operationId: get_service_api_v1_services__service_id__get
+      security:
+      - XUserId: []
+      - {}
+      - XUserId: []
+      parameters:
+      - name: service_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Service Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_Union_ServiceOut__EmptyObject__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Справочник и услуги
+      summary: 11. Редактирование услуги и снятие с продажи
+      description: '**Доступ:** Администратор. **Заголовки:** `Content-Type: application/json`,
+        `X-User-Id`.
+
+
+        Передаются только изменяемые поля. Цены в существующих заказах не меняются.'
+      operationId: update_service_api_v1_services__service_id__patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: service_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Service Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServicePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_ServiceOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SERVICE_ALREADY_EXISTS
+          content:
+            application/json:
+              examples:
+                SERVICE_ALREADY_EXISTS:
+                  summary: Услуга с таким названием уже есть
+                  value:
+                    error:
+                      code: SERVICE_ALREADY_EXISTS
+                      message: Услуга с таким названием уже есть
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Справочник и услуги
+      summary: 12. Удаление услуги
+      description: '**Доступ:** Администратор. **Заголовки:** `X-User-Id`.
+
+
+        Услугу, которая есть в заказах, удалить нельзя — её снимают с продажи (`isActive
+        = false`).'
+      operationId: delete_service_api_v1_services__service_id__delete
+      security:
+      - XUserId: []
+      parameters:
+      - name: service_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Service Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_DeletedOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SERVICE_IN_USE
+          content:
+            application/json:
+              examples:
+                SERVICE_IN_USE:
+                  summary: Услуга используется в заказах и не может быть удалена
+                  value:
+                    error:
+                      code: SERVICE_IN_USE
+                      message: Услуга используется в заказах и не может быть удалена
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders:
+    get:
+      tags:
+      - Заказы
+      summary: 13. Список заказов
+      description: '**Доступ:** Пользователь (только свои), Оператор и Администратор
+        (все). **Заголовки:** `X-User-Id`.'
+      operationId: list_orders_api_v1_orders_get
+      security:
+      - XUserId: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - NEW
+            - CONFIRMED
+            - IN_PROGRESS
+            - COMPLETED
+            - CANCELLED
+            type: string
+          - type: 'null'
+          description: Фильтр по коду статуса
+          title: Status
+        description: Фильтр по коду статуса
+      - name: accountId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Фильтр по клиенту (Оператор и Администратор)
+          title: Accountid
+        description: Фильтр по клиенту (Оператор и Администратор)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_list_OrderOut__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Заказы
+      summary: 15. Создание заказа
+      description: '**Доступ:** Пользователь (для себя), Оператор и Администратор
+        (для клиента, `accountId` обязателен).
+
+        **Заголовки:** `Content-Type: application/json`, `X-User-Id`.
+
+
+        Заказ создаётся в статусе NEW, цены позиций фиксируются, стоимость считается
+        автоматически.'
+      operationId: create_order_api_v1_orders_post
+      security:
+      - XUserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: ACCOUNT_NOT_FOUND, NOT_FOUND
+          content:
+            application/json:
+              examples:
+                ACCOUNT_NOT_FOUND:
+                  summary: Учётная запись не найдена
+                  value:
+                    error:
+                      code: ACCOUNT_NOT_FOUND
+                      message: Учётная запись не найдена
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SERVICE_INACTIVE
+          content:
+            application/json:
+              examples:
+                SERVICE_INACTIVE:
+                  summary: Услуга снята с продажи
+                  value:
+                    error:
+                      code: SERVICE_INACTIVE
+                      message: Услуга снята с продажи
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders/{order_id}:
+    get:
+      tags:
+      - Заказы
+      summary: 14. Один заказ
+      description: '**Доступ:** Пользователь (только свой), Оператор, Администратор.
+        **Заголовки:** `X-User-Id`.
+
+
+        Заказа нет — `{"data": {}}`.'
+      operationId: get_order_api_v1_orders__order_id__get
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_Union_OrderOut__EmptyObject__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Заказы
+      summary: 16. Редактирование заказа
+      description: '**Доступ:** Пользователь (свой заказ в статусе NEW), Оператор
+        и Администратор (пока заказ не
+
+        COMPLETED и не CANCELLED). **Заголовки:** `Content-Type: application/json`,
+        `X-User-Id`.
+
+
+        При смене `wheelRadius` цены позиций пересчитываются.'
+      operationId: update_order_api_v1_orders__order_id__patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: ORDER_NOT_EDITABLE
+          content:
+            application/json:
+              examples:
+                ORDER_NOT_EDITABLE:
+                  summary: Заказ в текущем статусе нельзя изменять
+                  value:
+                    error:
+                      code: ORDER_NOT_EDITABLE
+                      message: Заказ в текущем статусе нельзя изменять
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Заказы
+      summary: 19. Удаление заказа
+      description: '**Доступ:** Администратор. **Заголовки:** `X-User-Id`. Позиции
+        удаляются каскадно.'
+      operationId: delete_order_api_v1_orders__order_id__delete
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_DeletedOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders/{order_id}/status:
+    patch:
+      tags:
+      - Заказы
+      summary: 17. Изменение статуса заказа
+      description: '**Доступ:** Оператор, Администратор. **Заголовки:** `Content-Type:
+        application/json`, `X-User-Id`.
+
+
+        NEW → CONFIRMED → IN_PROGRESS → COMPLETED; отмена из любого незавершённого
+        статуса.'
+      operationId: change_status_api_v1_orders__order_id__status_patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: INVALID_STATUS_TRANSITION
+          content:
+            application/json:
+              examples:
+                INVALID_STATUS_TRANSITION:
+                  summary: Недопустимый переход между статусами заказа
+                  value:
+                    error:
+                      code: INVALID_STATUS_TRANSITION
+                      message: Недопустимый переход между статусами заказа
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders/{order_id}/cancel:
+    post:
+      tags:
+      - Заказы
+      summary: 18. Отмена своего заказа
+      description: '**Доступ:** Пользователь. **Заголовки:** `X-User-Id`. Тело пустое.
+        Только из NEW и CONFIRMED.'
+      operationId: cancel_order_api_v1_orders__order_id__cancel_post
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: INVALID_STATUS_TRANSITION
+          content:
+            application/json:
+              examples:
+                INVALID_STATUS_TRANSITION:
+                  summary: Недопустимый переход между статусами заказа
+                  value:
+                    error:
+                      code: INVALID_STATUS_TRANSITION
+                      message: Недопустимый переход между статусами заказа
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders/{order_id}/items:
+    get:
+      tags:
+      - Позиции заказа
+      summary: 20. Список позиций заказа
+      description: '**Доступ:** Пользователь (свой заказ), Оператор, Администратор.
+        **Заголовки:** `X-User-Id`.'
+      operationId: list_items_api_v1_orders__order_id__items_get
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_list_OrderItemOut__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Позиции заказа
+      summary: 22. Добавление позиции
+      description: '**Доступ:** как при редактировании заказа. **Заголовки:** `Content-Type:
+        application/json`, `X-User-Id`.
+
+
+        Цена за колесо и скидка 10 % (от 4 колёс) рассчитываются автоматически.'
+      operationId: add_item_api_v1_orders__order_id__items_post
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderItemIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: ORDER_NOT_EDITABLE, SERVICE_INACTIVE, DUPLICATE_ITEM
+          content:
+            application/json:
+              examples:
+                ORDER_NOT_EDITABLE:
+                  summary: Заказ в текущем статусе нельзя изменять
+                  value:
+                    error:
+                      code: ORDER_NOT_EDITABLE
+                      message: Заказ в текущем статусе нельзя изменять
+                SERVICE_INACTIVE:
+                  summary: Услуга снята с продажи
+                  value:
+                    error:
+                      code: SERVICE_INACTIVE
+                      message: Услуга снята с продажи
+                DUPLICATE_ITEM:
+                  summary: Такая услуга уже есть в заказе
+                  value:
+                    error:
+                      code: DUPLICATE_ITEM
+                      message: Такая услуга уже есть в заказе
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/orders/{order_id}/items/{item_id}:
+    get:
+      tags:
+      - Позиции заказа
+      summary: 21. Одна позиция заказа
+      description: '**Доступ:** Пользователь (свой заказ), Оператор, Администратор.
+        **Заголовки:** `X-User-Id`.
+
+
+        Позиции нет или она из другого заказа — `{"data": {}}`.'
+      operationId: get_item_api_v1_orders__order_id__items__item_id__get
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_Union_OrderItemOut__EmptyObject__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Позиции заказа
+      summary: 23. Редактирование позиции
+      description: '**Доступ:** как при редактировании заказа. **Заголовки:** `Content-Type:
+        application/json`, `X-User-Id`.
+
+
+        Меняется только количество колёс; скидка и стоимость пересчитываются.'
+      operationId: update_item_api_v1_orders__order_id__items__item_id__patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: ORDER_NOT_EDITABLE
+          content:
+            application/json:
+              examples:
+                ORDER_NOT_EDITABLE:
+                  summary: Заказ в текущем статусе нельзя изменять
+                  value:
+                    error:
+                      code: ORDER_NOT_EDITABLE
+                      message: Заказ в текущем статусе нельзя изменять
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Позиции заказа
+      summary: 24. Удаление позиции
+      description: '**Доступ:** как при редактировании заказа. **Заголовки:** `X-User-Id`.
+
+
+        Последнюю позицию удалить нельзя — заказ нужно отменить.'
+      operationId: delete_item_api_v1_orders__order_id__items__item_id__delete
+      security:
+      - XUserId: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_OrderOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: ORDER_NOT_EDITABLE, ORDER_EMPTY
+          content:
+            application/json:
+              examples:
+                ORDER_NOT_EDITABLE:
+                  summary: Заказ в текущем статусе нельзя изменять
+                  value:
+                    error:
+                      code: ORDER_NOT_EDITABLE
+                      message: Заказ в текущем статусе нельзя изменять
+                ORDER_EMPTY:
+                  summary: Нельзя удалить последнюю позицию заказа
+                  value:
+                    error:
+                      code: ORDER_EMPTY
+                      message: Нельзя удалить последнюю позицию заказа
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/users:
+    get:
+      tags:
+      - Пользователи и Операторы
+      summary: 25. Список пользователей или операторов
+      description: '**Доступ:** Оператор (только USER), Администратор. **Заголовки:**
+        `X-User-Id`.'
+      operationId: list_users_api_v1_users_get
+      security:
+      - XUserId: []
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          enum:
+          - USER
+          - OPERATOR
+          type: string
+          description: Кого вернуть
+          default: USER
+          title: Role
+        description: Кого вернуть
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_list_UserOut__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Пользователи и Операторы
+      summary: 27. Создание Оператора
+      description: '**Доступ:** Администратор. **Заголовки:** `Content-Type: application/json`,
+        `X-User-Id`.
+
+
+        Email Оператора сразу подтверждён.'
+      operationId: create_operator_api_v1_users_post
+      security:
+      - XUserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_UserOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: EMAIL_ALREADY_EXISTS
+          content:
+            application/json:
+              examples:
+                EMAIL_ALREADY_EXISTS:
+                  summary: Email уже зарегистрирован
+                  value:
+                    error:
+                      code: EMAIL_ALREADY_EXISTS
+                      message: Email уже зарегистрирован
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/users/{user_id}:
+    get:
+      tags:
+      - Пользователи и Операторы
+      summary: 26. Один пользователь или оператор
+      description: '**Доступ:** Оператор (только USER), Администратор. **Заголовки:**
+        `X-User-Id`.
+
+
+        Записи нет (или это Администратор) — `{"data": {}}`.'
+      operationId: get_user_api_v1_users__user_id__get
+      security:
+      - XUserId: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_Union_UserOut__EmptyObject__'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Пользователи и Операторы
+      summary: 28. Редактирование данных
+      description: '**Доступ:** Оператор (ФИО и телефон Пользователей), Администратор
+        (также данные и пароль Операторов).
+
+        **Заголовки:** `Content-Type: application/json`, `X-User-Id`.'
+      operationId: update_user_api_v1_users__user_id__patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_UserOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/users/{user_id}/block:
+    patch:
+      tags:
+      - Пользователи и Операторы
+      summary: 29. Блокировка / разблокировка Оператора
+      description: '**Доступ:** Администратор. **Заголовки:** `Content-Type: application/json`,
+        `X-User-Id`.
+
+
+        Блокировка сразу завершает сессию Оператора.'
+      operationId: block_operator_api_v1_users__user_id__block_patch
+      security:
+      - XUserId: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_UserOut_'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              examples:
+                UNAUTHORIZED:
+                  summary: Требуется вход в учётную запись
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Требуется вход в учётную запись
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  summary: Недостаточно прав для выполнения операции
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: Недостаточно прав для выполнения операции
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              examples:
+                NOT_FOUND:
+                  summary: Ресурс не найден
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: Ресурс не найден
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health:
+    get:
+      tags:
+      - Служебные
+      summary: Проверка сервера и БД
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+  /api/v1/convert:
+    post:
+      tags:
+      - Римские цифры (ЛР №3)
+      summary: Перевод числа в римскую запись
+      operationId: convert_api_v1_convert_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertResponse'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_ERROR:
+                  summary: Переданные данные не прошли проверку
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Переданные данные не прошли проверку
+                      details:
+                      - field: email
+                        message: Некорректный формат email
+        '429':
+          description: TOO_MANY_REQUESTS
+          headers:
+            Retry-After:
+              description: Через сколько секунд повторить
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TOO_MANY_REQUESTS:
+                  summary: Превышен лимит запросов
+                  value:
+                    error:
+                      code: TOO_MANY_REQUESTS
+                      message: Превышен лимит запросов
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL_ERROR:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    error:
+                      code: INTERNAL_ERROR
+                      message: Внутренняя ошибка сервера
+components:
+  schemas:
+    AccountOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор
+        email:
+          type: string
+          title: Email
+          description: Email
+        fullName:
+          type: string
+          title: Fullname
+          description: ФИО
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+          description: Телефон
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль
+        emailConfirmed:
+          type: boolean
+          title: Emailconfirmed
+          description: Признак подтверждения email
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - phone
+      - role
+      - emailConfirmed
+      title: AccountOut
+    BlockIn:
+      properties:
+        isBlocked:
+          type: boolean
+          title: Isblocked
+          description: true — заблокировать, false — разблокировать
+      additionalProperties: false
+      type: object
+      required:
+      - isBlocked
+      title: BlockIn
+    ConfirmEmailIn:
+      properties:
+        email:
+          type: string
+          title: Email
+          description: Email, до 320 символов
+          examples:
+          - ivanov@tire.example
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      title: ConfirmEmailIn
+    ConvertRequest:
+      properties:
+        number:
+          type: integer
+          maximum: 3999.0
+          minimum: 1.0
+          title: Number
+          description: Целое число от 1 до 3999
+      type: object
+      required:
+      - number
+      title: ConvertRequest
+    ConvertResponse:
+      properties:
+        number:
+          type: integer
+          title: Number
+          description: Исходное число
+        roman:
+          type: string
+          title: Roman
+          description: Запись римскими цифрами
+      type: object
+      required:
+      - number
+      - roman
+      title: ConvertResponse
+    DeletedOut:
+      properties:
+        deleted:
+          type: boolean
+          title: Deleted
+          description: true после удаления
+      type: object
+      required:
+      - deleted
+      title: DeletedOut
+    EmailConfirmedOut:
+      properties:
+        emailConfirmed:
+          type: boolean
+          title: Emailconfirmed
+          description: true после подтверждения
+      type: object
+      required:
+      - emailConfirmed
+      title: EmailConfirmedOut
+    EmptyObject:
+      properties: {}
+      additionalProperties: false
+      type: object
+      title: EmptyObject
+    Envelope_AccountOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/AccountOut'
+      type: object
+      required:
+      - data
+      title: Envelope[AccountOut]
+    Envelope_DeletedOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/DeletedOut'
+      type: object
+      required:
+      - data
+      title: Envelope[DeletedOut]
+    Envelope_EmailConfirmedOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/EmailConfirmedOut'
+      type: object
+      required:
+      - data
+      title: Envelope[EmailConfirmedOut]
+    Envelope_LoggedOutOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/LoggedOutOut'
+      type: object
+      required:
+      - data
+      title: Envelope[LoggedOutOut]
+    Envelope_LoginOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/LoginOut'
+      type: object
+      required:
+      - data
+      title: Envelope[LoginOut]
+    Envelope_OrderOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/OrderOut'
+      type: object
+      required:
+      - data
+      title: Envelope[OrderOut]
+    Envelope_PasswordChangedOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/PasswordChangedOut'
+      type: object
+      required:
+      - data
+      title: Envelope[PasswordChangedOut]
+    Envelope_RegisterOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/RegisterOut'
+      type: object
+      required:
+      - data
+      title: Envelope[RegisterOut]
+    Envelope_ServiceOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/ServiceOut'
+      type: object
+      required:
+      - data
+      title: Envelope[ServiceOut]
+    Envelope_Union_OrderItemOut__EmptyObject__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/OrderItemOut'
+          - $ref: '#/components/schemas/EmptyObject'
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[Union[OrderItemOut, EmptyObject]]
+    Envelope_Union_OrderOut__EmptyObject__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/OrderOut'
+          - $ref: '#/components/schemas/EmptyObject'
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[Union[OrderOut, EmptyObject]]
+    Envelope_Union_ServiceOut__EmptyObject__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/ServiceOut'
+          - $ref: '#/components/schemas/EmptyObject'
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[Union[ServiceOut, EmptyObject]]
+    Envelope_Union_UserOut__EmptyObject__:
+      properties:
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/UserOut'
+          - $ref: '#/components/schemas/EmptyObject'
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[Union[UserOut, EmptyObject]]
+    Envelope_UserOut_:
+      properties:
+        data:
+          $ref: '#/components/schemas/UserOut'
+      type: object
+      required:
+      - data
+      title: Envelope[UserOut]
+    Envelope_list_OrderItemOut__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/OrderItemOut'
+          type: array
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[list[OrderItemOut]]
+    Envelope_list_OrderOut__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/OrderOut'
+          type: array
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[list[OrderOut]]
+    Envelope_list_ServiceOut__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/ServiceOut'
+          type: array
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[list[ServiceOut]]
+    Envelope_list_StatusOut__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/StatusOut'
+          type: array
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[list[StatusOut]]
+    Envelope_list_UserOut__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/UserOut'
+          type: array
+          title: Data
+      type: object
+      required:
+      - data
+      title: Envelope[list[UserOut]]
+    ErrorBody:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: Машинный код ошибки
+        message:
+          type: string
+          title: Message
+          description: Описание для человека
+        details:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ErrorDetail'
+            type: array
+          - type: 'null'
+          title: Details
+          description: Только для VALIDATION_ERROR
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorBody
+    ErrorDetail:
+      properties:
+        field:
+          type: string
+          title: Field
+          description: Поле или параметр с ошибкой
+        message:
+          type: string
+          title: Message
+          description: Что не так
+      type: object
+      required:
+      - field
+      - message
+      title: ErrorDetail
+    ErrorResponse:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      type: object
+      required:
+      - error
+      title: ErrorResponse
+    ItemPatch:
+      properties:
+        quantity:
+          type: integer
+          maximum: 20.0
+          minimum: 1.0
+          title: Quantity
+          description: Количество колёс
+      additionalProperties: false
+      type: object
+      required:
+      - quantity
+      title: ItemPatch
+    LoggedOutOut:
+      properties:
+        loggedOut:
+          type: boolean
+          title: Loggedout
+          description: true после выхода
+      type: object
+      required:
+      - loggedOut
+      title: LoggedOutOut
+    LoginIn:
+      properties:
+        email:
+          type: string
+          title: Email
+          description: Email, до 320 символов
+          examples:
+          - ivanov@tire.example
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: Пароль, 1–128 символов
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      title: LoginIn
+    LoginOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор учётной записи
+        email:
+          type: string
+          title: Email
+          description: Email
+        fullName:
+          type: string
+          title: Fullname
+          description: ФИО
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      title: LoginOut
+    OperatorCreate:
+      properties:
+        role:
+          type: string
+          const: OPERATOR
+          title: Role
+          description: Только OPERATOR
+        email:
+          type: string
+          title: Email
+          description: Email, до 320 символов
+          examples:
+          - ivanov@tire.example
+        password:
+          type: string
+          title: Password
+          description: От 8 символов (не более 72 байт), минимум одна буква и цифра
+          examples:
+          - User12345!
+        fullName:
+          type: string
+          maxLength: 200
+          title: Fullname
+          description: ФИО, 1–200 символов
+        phone:
+          anyOf:
+          - type: string
+            description: 7–15 цифр, допустим ведущий «+»
+            examples:
+            - '+375291234567'
+          - type: 'null'
+          title: Phone
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - email
+      - password
+      - fullName
+      title: OperatorCreate
+    OrderCreate:
+      properties:
+        accountId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Accountid
+          description: Клиент; обязателен для Оператора и Администратора
+        vehiclePlate:
+          type: string
+          title: Vehicleplate
+          description: Госномер, 2–20 символов
+          examples:
+          - 1234 AB-7
+        wheelRadius:
+          type: integer
+          maximum: 24.0
+          minimum: 12.0
+          title: Wheelradius
+          description: Радиус диска, дюймы
+        scheduledAt:
+          type: string
+          format: date-time
+          title: Scheduledat
+          description: ISO 8601 с часовым поясом, в будущем
+          examples:
+          - '2030-07-01T09:30:00+03:00'
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Комментарий, до 1000 символов
+          - type: 'null'
+          title: Comment
+        items:
+          items:
+            $ref: '#/components/schemas/OrderItemIn'
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Items
+          description: 1–20 услуг без повторов
+      additionalProperties: false
+      type: object
+      required:
+      - vehiclePlate
+      - wheelRadius
+      - scheduledAt
+      - items
+      title: OrderCreate
+    OrderItemIn:
+      properties:
+        serviceId:
+          type: string
+          format: uuid
+          title: Serviceid
+          description: Активная услуга
+        quantity:
+          type: integer
+          maximum: 20.0
+          minimum: 1.0
+          title: Quantity
+          description: Количество колёс
+          default: 1
+      additionalProperties: false
+      type: object
+      required:
+      - serviceId
+      title: OrderItemIn
+    OrderItemOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор позиции
+        serviceId:
+          type: string
+          format: uuid
+          title: Serviceid
+          description: Услуга
+        serviceName:
+          type: string
+          title: Servicename
+          description: Название услуги
+        quantity:
+          type: integer
+          title: Quantity
+          description: Количество колёс
+        unitPrice:
+          type: number
+          title: Unitprice
+          description: Цена за колесо на момент добавления
+        discountPercent:
+          type: integer
+          title: Discountpercent
+          description: 'Комплектная скидка: 10 при quantity ≥ 4, иначе 0'
+        lineTotal:
+          type: number
+          title: Linetotal
+          description: Стоимость позиции с учётом скидки
+      type: object
+      required:
+      - id
+      - serviceId
+      - serviceName
+      - quantity
+      - unitPrice
+      - discountPercent
+      - lineTotal
+      title: OrderItemOut
+    OrderOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор
+        accountId:
+          type: string
+          format: uuid
+          title: Accountid
+          description: Владелец (клиент)
+        status:
+          type: string
+          enum:
+          - NEW
+          - CONFIRMED
+          - IN_PROGRESS
+          - COMPLETED
+          - CANCELLED
+          title: Status
+          description: Код статуса
+        statusTitle:
+          type: string
+          title: Statustitle
+          description: Название статуса
+        vehiclePlate:
+          type: string
+          title: Vehicleplate
+          description: Госномер
+        wheelRadius:
+          type: integer
+          title: Wheelradius
+          description: Радиус диска, дюймы
+        scheduledAt:
+          type: string
+          format: date-time
+          title: Scheduledat
+          description: Дата и время записи
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+          description: Комментарий
+        completedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completedat
+          description: Заполнено только для COMPLETED
+        items:
+          items:
+            $ref: '#/components/schemas/OrderItemOut'
+          type: array
+          title: Items
+          description: Позиции
+        totalPrice:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Totalprice
+          description: Итоговая стоимость; null у CANCELLED
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата создания
+        updatedAt:
+          type: string
+          format: date-time
+          title: Updatedat
+          description: Дата изменения
+      type: object
+      required:
+      - id
+      - accountId
+      - status
+      - statusTitle
+      - vehiclePlate
+      - wheelRadius
+      - scheduledAt
+      - comment
+      - completedAt
+      - items
+      - totalPrice
+      - createdAt
+      - updatedAt
+      title: OrderOut
+    OrderPatch:
+      properties:
+        vehiclePlate:
+          anyOf:
+          - type: string
+            description: Госномер, 2–20 символов
+            examples:
+            - 1234 AB-7
+          - type: 'null'
+          title: Vehicleplate
+        wheelRadius:
+          anyOf:
+          - type: integer
+            maximum: 24.0
+            minimum: 12.0
+            description: Радиус диска, дюймы
+          - type: 'null'
+          title: Wheelradius
+        scheduledAt:
+          anyOf:
+          - type: string
+            format: date-time
+            description: ISO 8601 с часовым поясом, в будущем
+            examples:
+            - '2030-07-01T09:30:00+03:00'
+          - type: 'null'
+          title: Scheduledat
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Комментарий, до 1000 символов
+          - type: 'null'
+          title: Comment
+      additionalProperties: false
+      type: object
+      title: OrderPatch
+    PasswordChangedOut:
+      properties:
+        passwordChanged:
+          type: boolean
+          title: Passwordchanged
+          description: true после смены пароля
+      type: object
+      required:
+      - passwordChanged
+      title: PasswordChangedOut
+    PasswordResetIn:
+      properties:
+        email:
+          type: string
+          title: Email
+          description: Email, до 320 символов
+          examples:
+          - ivanov@tire.example
+        newPassword:
+          type: string
+          title: Newpassword
+          description: От 8 символов (не более 72 байт), минимум одна буква и цифра
+          examples:
+          - User12345!
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - newPassword
+      title: PasswordResetIn
+    RegisterIn:
+      properties:
+        email:
+          type: string
+          title: Email
+          description: Email, до 320 символов
+          examples:
+          - ivanov@tire.example
+        password:
+          type: string
+          title: Password
+          description: От 8 символов (не более 72 байт), минимум одна буква и цифра
+          examples:
+          - User12345!
+        fullName:
+          type: string
+          maxLength: 200
+          title: Fullname
+          description: ФИО, 1–200 символов
+        phone:
+          anyOf:
+          - type: string
+            description: 7–15 цифр, допустим ведущий «+»
+            examples:
+            - '+375291234567'
+          - type: 'null'
+          title: Phone
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      - fullName
+      title: RegisterIn
+    RegisterOut:
+      properties:
+        accountId:
+          type: string
+          format: uuid
+          title: Accountid
+          description: Идентификатор новой учётной записи
+        email:
+          type: string
+          title: Email
+          description: Нормализованный email
+      type: object
+      required:
+      - accountId
+      - email
+      title: RegisterOut
+    ServiceCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          title: Name
+          description: Название, уникально без учёта регистра
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Описание, до 1000 символов
+          - type: 'null'
+          title: Description
+        basePrice:
+          type: number
+          minimum: 0.0
+          title: Baseprice
+          description: Базовая цена за одно колесо, руб.
+        pricePerInch:
+          type: number
+          minimum: 0.0
+          title: Priceperinch
+          description: Доплата за дюйм радиуса, руб., по умолчанию 0
+        isActive:
+          type: boolean
+          title: Isactive
+          description: false — услуга снята с продажи
+          default: true
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - basePrice
+      title: ServiceCreate
+    ServiceOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор
+        name:
+          type: string
+          title: Name
+          description: Название
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Описание
+        basePrice:
+          type: number
+          title: Baseprice
+          description: Базовая цена за одно колесо, руб.
+        pricePerInch:
+          type: number
+          title: Priceperinch
+          description: Доплата за дюйм радиуса, руб.
+        isActive:
+          type: boolean
+          title: Isactive
+          description: false — услуга снята с продажи
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата создания
+        updatedAt:
+          type: string
+          format: date-time
+          title: Updatedat
+          description: Дата изменения
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - basePrice
+      - pricePerInch
+      - isActive
+      - createdAt
+      - updatedAt
+      title: ServiceOut
+    ServicePatch:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Название, уникально без учёта регистра
+          - type: 'null'
+          title: Name
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Описание, до 1000 символов
+          - type: 'null'
+          title: Description
+        basePrice:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Baseprice
+        pricePerInch:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Priceperinch
+        isActive:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Isactive
+      additionalProperties: false
+      type: object
+      title: ServicePatch
+    StatusIn:
+      properties:
+        status:
+          type: string
+          enum:
+          - NEW
+          - CONFIRMED
+          - IN_PROGRESS
+          - COMPLETED
+          - CANCELLED
+          title: Status
+          description: Код нового статуса
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      title: StatusIn
+    StatusOut:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: Машинный код статуса
+        title:
+          type: string
+          title: Title
+          description: Название для показа
+        sortOrder:
+          type: integer
+          title: Sortorder
+          description: Порядок следования
+      type: object
+      required:
+      - code
+      - title
+      - sortOrder
+      title: StatusOut
+    UserOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+          description: Идентификатор
+        email:
+          type: string
+          title: Email
+          description: Email
+        fullName:
+          type: string
+          title: Fullname
+          description: ФИО
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+          description: Телефон
+        role:
+          type: string
+          enum:
+          - USER
+          - OPERATOR
+          - ADMIN
+          title: Role
+          description: Роль
+        emailConfirmed:
+          type: boolean
+          title: Emailconfirmed
+          description: Признак подтверждения email
+        isBlocked:
+          type: boolean
+          title: Isblocked
+          description: Признак блокировки
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+          description: Дата создания
+        updatedAt:
+          type: string
+          format: date-time
+          title: Updatedat
+          description: Дата изменения
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - phone
+      - role
+      - emailConfirmed
+      - isBlocked
+      - createdAt
+      - updatedAt
+      title: UserOut
+    UserPatch:
+      properties:
+        fullName:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: ФИО, 1–200 символов
+          - type: 'null'
+          title: Fullname
+        phone:
+          anyOf:
+          - type: string
+            description: 7–15 цифр, допустим ведущий «+»
+            examples:
+            - '+375291234567'
+          - type: 'null'
+          title: Phone
+        password:
+          anyOf:
+          - type: string
+            description: От 8 символов (не более 72 байт), минимум одна буква и цифра
+            examples:
+            - User12345!
+          - type: 'null'
+          title: Password
+          description: Только Администратор и только для Оператора
+      additionalProperties: false
+      type: object
+      title: UserPatch
+  securitySchemes:
+    XUserId:
+      type: apiKey
+      description: UUID вошедшей учётной записи (поле data.id из ответа POST /api/v1/auth/login)
+      in: header
+      name: X-User-Id
